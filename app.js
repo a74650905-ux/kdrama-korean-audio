@@ -179,17 +179,24 @@ function playItem(it, opts = {}) {
   audioEl.src = src;
   audioEl.playbackRate = useSlowFile ? 1 : state.speed;
   audioEl.currentTime = 0;
+  $('#player').hidden = false;
+  if (opts.scroll) scrollRow(it.n);
+  if (opts.auto === false) {
+    // QR로 들어온 경우: iOS가 제스처 없는 재생을 막으므로 재생 버튼을 눌러 시작하게 둔다
+    state.playing = false;
+    $('#playicon').textContent = '▶';
+    return;
+  }
   const p = audioEl.play();
   if (p && p.catch) {
-    p.catch(() => {
+    p.catch((err) => {
+      if (err && err.name === 'NotAllowedError') return; // 자동재생 차단 — 음원은 있다
       if (state.current === it && !state.tts) {
         missing.add(it.n);
         speakItem(it);
       }
     });
   }
-  $('#player').hidden = false;
-  if (opts.scroll) scrollRow(it.n);
 }
 
 audioEl.addEventListener('error', () => {
@@ -475,8 +482,12 @@ function wireUI() {
   $('#play').addEventListener('click', () => {
     if (state.tts) { stopAll(); return; }
     if (!state.current) { playItem(state.items[0], { scroll: true }); return; }
-    if (audioEl.paused) audioEl.play().catch(() => {});
-    else audioEl.pause();
+    if (audioEl.paused) {
+      const p = audioEl.play();
+      if (p && p.catch) p.catch(() => { if (!state.tts && state.current) speakItem(state.current); });
+    } else {
+      audioEl.pause();
+    }
   });
   $('#next').addEventListener('click', () => step(1));
   $('#prev').addEventListener('click', () => step(-1));
@@ -528,7 +539,7 @@ function openFromHash() {
   state.q = '';
   $('#q').value = '';
   applyFilter();
-  playItem(it, { scroll: true });
+  playItem(it, { scroll: true, auto: false });
 }
 
 (function restoreSpeed() {
