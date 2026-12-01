@@ -28,11 +28,11 @@ const state = {
 };
 
 const CHIP_LABEL = {
-  1: '01 Office',
-  2: '02 Family',
-  3: '03 Phone',
-  4: '04 Argument',
-  5: '05 Emergency',
+  1: '01 Cafe',
+  2: '02 Restaurant',
+  3: '03 Shopping',
+  4: '04 Directions',
+  5: '05 Plans',
 };
 
 /* ── data ─────────────────────────────────────────────────── */
