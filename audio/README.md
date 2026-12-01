@@ -13,6 +13,7 @@ Upload the files, then commit and push — GitHub Pages serves them within a min
 A file that is not there yet is not an error: the page falls back to the phone's own
 Korean voice and shows a small “sample voice” badge.
 
-Track spec (from `../audio/script_100.json`): one file ≈ 10–15 s,
-expression → English meaning → example → example in English,
-MP3 44.1 kHz, 96–128 kbps mono.
+Track spec (from `../audio/script_100.json`): one file ≈ 3–8 s,
+Korean expression → Korean example sentence (English meanings are shown on the page, not read aloud),
+MP3 44.1 kHz, 128 kbps mono, 0.3 s of silence at the head,
+odd tracks voiced by Kore (female), even tracks by Puck (male).
