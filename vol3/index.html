@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>K-Drama Korean Vol. 3 · Free Audio</title>
+<meta name="description" content="Free audio for all 100 expressions in K-Drama Korean Vol. 3: 100 Real-Life Expressions, Slang & Drama Dialogues. Scan the QR code on any page, tap the number, and listen.">
+<meta name="theme-color" content="#07091c">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2307091c'/%3E%3Ctext x='32' y='43' font-size='30' font-family='sans-serif' text-anchor='middle' fill='%23deb779'%3E한%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+<style>
+  .topik-banner { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 14px;
+    margin:18px 0 0; padding:14px 18px; border:1px solid var(--line); border-radius:14px;
+    background:rgba(222,183,121,.06); text-decoration:none; }
+  .topik-banner:hover { border-color:var(--gold); }
+  .topik-k { font-size:15px; font-weight:700; color:var(--cream); }
+  .topik-s { font-size:13px; color:var(--cream-dim); }
+  .topik-go { margin-left:auto; font-size:13px; font-weight:600; color:var(--gold); }
+</style>
+<style>
+  .back { color: var(--gold); text-decoration: none; border-bottom: 1px solid var(--line); }
+  .back:hover { border-color: var(--gold); }
+</style>
+</head>
+<body>
+<a class="skip" href="#list">Skip to the list</a>
+
+<header class="top">
+  <p class="overline">Learn Korean · Volume Three</p>
+  <h1>K-Drama Korean</h1>
+  <p class="lede">Free audio for all <strong>100 expressions</strong> of Volume Three — the office, the family table, the group chat, the argument, the hospital — tap a number, listen, and say it out loud.</p>
+  <a class="topik-banner" href="https://a74650905-ux.github.io/topik-helper/">
+    <span class="topik-k">Free TOPIK practice app</span>
+    <span class="topik-s">270 quiz questions across three levels &middot; 600 vocabulary words</span>
+    <span class="topik-go">Open &rarr;</span>
+  </a>
+  <p class="meta">No app. No sign-up. Works on any phone.</p>
+  <p class="meta"><a class="back" href="errata.html">Corrections for Volume Three →</a></p>
+</header>
+
+
+<main>
+  <!-- ── EXPRESSIONS ─────────────────────────────────────────── -->
+  <section id="panel-ex" class="panel" role="tabpanel">
+    <div class="controls">
+      <label class="search">
+        <span class="sr">Search</span>
+        <input id="q" type="search" inputmode="search" autocomplete="off" spellcheck="false"
+               placeholder="Search 한국어, romanization or English">
+      </label>
+        <div class="chips" id="chips" role="group" aria-label="Filter by chapter"></div>
+      <div class="speed" role="group" aria-label="Playback speed">
+        <button class="speed-btn is-on" data-speed="1">1.0× normal</button>
+        <button class="speed-btn" data-speed="0.8">0.8× slow</button>
+      </div>
+    </div>
+
+    <p class="count" id="count" aria-live="polite"></p>
+    <ol class="list" id="list"></ol>
+    <p class="empty" id="empty" hidden>Nothing matches that yet. Try a Hangul syllable, a romanized word, or an English word.</p>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <p><strong>How to use this page.</strong> Every page of Volume Three carries one QR code with the expression number. Scan it and the player opens on that line. No camera? Type the address and add <code>#001</code> … <code>#100</code> at the end. Volume One is <a href="../">the main page</a>, Volume Two <a href="../vol2/">its own page</a>.</p>
+  <p><strong>Two speeds.</strong> Normal is the pace you hear in a drama. Slow is the same line at 0.8× — listen at normal first, then again slow, then say it yourself.</p>
+  <p class="fine">Volume Three · Independent edition · © 2026 SEUNGHUI KANG · This page is not affiliated with any broadcaster, streaming platform or production company. “K-drama” is used only as the name of a television genre.</p>
+</footer>
+
+<!-- ── PLAYER BAR ─────────────────────────────────────────────── -->
+<div class="player" id="player" hidden>
+  <div class="seek" id="seek" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+    <div class="seek-fill" id="seekfill"></div>
+  </div>
+  <div class="player-row">
+    <div class="player-text">
+      <p class="player-top"><span id="pnum">001</span><span class="dot">·</span><span id="plevel">POLITE</span><span id="pbadge" class="badge" hidden>sample voice</span></p>
+      <p class="player-ko" id="pko">안녕하세요</p>
+      <p class="player-sub"><span id="prom">annyeonghaseyo</span> — <span id="pen">Hello / Good day</span></p>
+    </div>
+    <div class="player-btns">
+      <button id="prev" class="icon" aria-label="Previous">‹</button>
+      <button id="play" class="play" aria-label="Play"><span id="playicon">▶</span></button>
+      <button id="next" class="icon" aria-label="Next">›</button>
+    </div>
+  </div>
+  <div class="player-foot">
+    <button id="autoplay" class="mini is-on" aria-pressed="true">Auto-next</button>
+    <button id="close" class="mini">Close</button>
+  </div>
+</div>
+
+<audio id="audio" preload="none"></audio>
+<script src="app.js"></script>
+</body>
+</html>
