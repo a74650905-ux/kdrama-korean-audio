@@ -457,6 +457,9 @@ function buildScenes() {
 
 /* ── tabs ─────────────────────────────────────────────────── */
 function setTab(name) {
+  // Leaving a tab stops whatever is playing there: with Auto-next on, a track that kept
+  // going would otherwise start the next one behind a panel the reader is no longer on.
+  if (name !== state.activeTab) stopAll();
   state.activeTab = name;
   $$('.tab').forEach((t) => {
     const on = t.dataset.tab === name;
