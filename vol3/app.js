@@ -31,7 +31,7 @@ const CHIP_LABEL = {
   1: '01 Workplace',
   2: '02 Family',
   3: '03 Phone',
-  4: '04 Arguments',
+  4: '04 Discussion',
   5: '05 Travel',
 };
 
