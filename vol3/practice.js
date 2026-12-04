@@ -123,10 +123,11 @@
       }
     } catch (err) {
       stream = null;
-      setStatus(MIC_BLOCKED, 'warn');
+      if (!panel.hidden) setStatus(MIC_BLOCKED, 'warn');
       return;
     }
 
+    if (panel.hidden || player.hidden) { releaseMic(); return; }
     clearTake(false);
     chunks = [];
     try {
@@ -178,14 +179,23 @@
     recordBtn.setAttribute('aria-pressed', 'false');
     recordBtn.querySelector('.pstep-t').textContent = 'Record';
     takeSecs = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
-    recordBtn.querySelector('.pstep-s').textContent = takeSecs + 's';
 
     const type = (recorder && recorder.mimeType) || 'audio/webm';
     const blob = new Blob(chunks, { type });
     chunks = [];
     recorder = null;
 
+    /* the player was closed while this take was running — let it go */
+    const onScreen = !panel.hidden && !player.hidden;
+    if (!onScreen) {
+      recordBtn.querySelector('.pstep-s').textContent = mineUrl ? takeSecs + 's' : 'your voice';
+      if (statusEl.dataset.tone === 'rec') setStatus('');
+      return;
+    }
+    recordBtn.querySelector('.pstep-s').textContent = takeSecs + 's';
+
     if (!blob.size) {
+      recordBtn.querySelector('.pstep-s').textContent = 'your voice';
       setStatus('Nothing was recorded — check the microphone and try again.', 'warn');
       return;
     }
@@ -258,7 +268,7 @@
       recordBtn.querySelector('.pstep-t').textContent = 'Record';
       recordBtn.querySelector('.pstep-s').textContent = 'your voice';
     }
-    if (announce) setStatus('Cleared. Record again whenever you like.', '');
+    if (announce) setStatus('Cleared. Tap 3 to record again.', '');
   }
 
   function releaseMic() {
