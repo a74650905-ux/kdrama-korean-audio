@@ -65,6 +65,7 @@
 <footer class="foot">
   <p><strong>How to use this page.</strong> Every page of Volume Three carries one QR code with the expression number. Scan it and the player opens on that line. No camera? Type the address and add <code>#001</code> … <code>#100</code> at the end. Volume One is <a href="../">the main page</a>, Volume Two <a href="../vol2/">its own page</a>.</p>
   <p><strong>Two speeds.</strong> Normal is the pace you hear in a drama. Slow is the same line at 0.8× — listen at normal first, then again slow, then say it yourself.</p>
+  <p><strong>Speak it back.</strong> Press <em>Practice speaking</em> in the player and step 3 records your own voice on the phone in your hand, then plays it right after the native line. The recording never leaves your device.</p>
   <p class="fine">Volume Three · Independent edition · © 2026 SEUNGHUI KANG · This page is not affiliated with any broadcaster, streaming platform or production company. “K-drama” is used only as the name of a television genre.</p>
 </footer>
 
@@ -86,12 +87,42 @@
     </div>
   </div>
   <div class="player-foot">
+    <button id="practice-toggle" class="mini mini-practice" type="button" aria-expanded="false" aria-controls="practice">Practice speaking</button>
     <button id="autoplay" class="mini is-on" aria-pressed="true">Auto-next</button>
     <button id="close" class="mini">Close</button>
   </div>
+  <section class="practice" id="practice" hidden aria-label="Speak it back: listen, slow, record">
+    <div class="psteps" role="group" aria-label="Three steps">
+      <button class="pstep" type="button" data-pstep="1">
+        <span class="pstep-k">1</span>
+        <span class="pstep-t">Listen</span>
+        <span class="pstep-s">1.0&times; normal</span>
+      </button>
+      <button class="pstep" type="button" data-pstep="2">
+        <span class="pstep-k">2</span>
+        <span class="pstep-t">Slow</span>
+        <span class="pstep-s">0.8&times; slow</span>
+      </button>
+      <button class="pstep pstep-rec" type="button" data-pstep="3" aria-pressed="false">
+        <span class="pstep-k">3</span>
+        <span class="pstep-t">Record</span>
+        <span class="pstep-s">your voice</span>
+      </button>
+    </div>
+    <div class="pmine" id="p-mine" hidden>
+      <button class="pmine-compare" type="button" id="p-compare">Compare &middot; native &rarr; mine</button>
+      <div class="pmine-row">
+        <button class="pmine-btn" type="button" id="p-playmine">&#9654; Play mine</button>
+        <button class="pmine-btn" type="button" id="p-clear">Clear / re-record</button>
+      </div>
+    </div>
+    <p class="pstatus" id="p-status" role="status" aria-live="polite" hidden></p>
+    <p class="pnote"><span aria-hidden="true">&#128274;</span> Private: stays on your device, never uploaded</p>
+  </section>
 </div>
 
 <audio id="audio" preload="none"></audio>
 <script src="app.js"></script>
+<script src="practice.js"></script>
 </body>
 </html>
