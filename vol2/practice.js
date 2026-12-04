@@ -3,7 +3,14 @@
    Recording uses the browser's MediaRecorder and exists only in this tab's memory:
    it is never uploaded and it disappears when the tab closes.
    The module only reads the player state app.js already keeps; it never replaces
-   the existing play / next / speed behaviour. */
+   the existing play / next / speed behaviour.
+
+   app.js announces every track change with a `trackchange` event on document
+   ({detail:{kind:'item', n}} or {kind:'lesson'}). A take belongs to the line it was
+   recorded on: when the player moves to another line, the take is dropped so that
+   ▶ Native / ▶ Mine can never play a voice from a different sentence.
+   Native and mine are two separate buttons the reader taps — nothing is started by
+   the `ended` event, which iOS Safari would block outside a tap anyway. */
 'use strict';
 
 (function () {
@@ -18,15 +25,18 @@
   const recordBtn = panel.querySelector('[data-pstep="3"]');
   const stepBtns = Array.from(panel.querySelectorAll('[data-pstep]'));
   const mineBox = $('#p-mine');
+  const btnNative = $('#p-native');
   const btnMine = $('#p-playmine');
-  const btnCompare = $('#p-compare');
   const btnClear = $('#p-clear');
   const statusEl = $('#p-status');
 
   const REC_MIMES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/ogg'];
-  const MIC_BLOCKED = 'Microphone is blocked. Allow it for this page in your browser settings — the book audio still plays as before.';
+  const MIC_BLOCKED = 'Microphone is blocked. Allow it for this page in your browser settings, then tap 3 again — the book audio still plays as before.';
   const MIC_NONE = 'This browser cannot record audio. You can still listen and say the line out loud.';
-  const NO_LINE = 'Tap any line in the list first, then come back to 1 · 2 · 3.';
+  const NO_LINE = 'Tap a line in the list first, then come back to 1 · 2 · 3.';
+  const HINT_READY = 'Tap 1 to hear the line, 2 to hear it slowly, 3 to record your own voice.';
+  const TAB_CLOSED = 'Practice speaking';
+  const TAB_OPEN = 'Hide 1·2·3';
 
   let recorder = null;
   let chunks = [];
@@ -36,7 +46,9 @@
   let tickTimer = null;
   let startedAt = 0;
   let takeSecs = 0;
-  let cmpReset = null;
+  let takeFor = null;      // the line number the take belongs to (null when there is no take)
+  let discard = false;     // a take that must not be kept (track changed / player closed mid-take)
+  let nativeWatch = null;  // one-shot `ended` watcher for ▶ Native
 
   /* ── the player state app.js keeps (read-only here) ─────── */
   function appState() {
@@ -45,6 +57,10 @@
   function currentItem() {
     const s = appState();
     return s && s.current ? s.current : null;
+  }
+  function currentN() {
+    const it = currentItem();
+    return it && typeof it.n === 'number' ? it.n : null;
   }
   function supportsRecording() {
     return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
@@ -66,6 +82,10 @@
     }
   }
 
+  function promptStatus() {
+    setStatus(currentItem() ? HINT_READY : NO_LINE, '');
+  }
+
   function markStep(n) {
     stepBtns.forEach((b) => {
       if (Number(b.dataset.pstep) === 3) return;
@@ -73,9 +93,29 @@
     });
   }
 
+  /* the small line under "Record": your voice / 2s take / mic off · retry */
+  function recordHint() {
+    if (recordBtn.classList.contains('is-rec')) return; // the timer owns this line while recording
+    const hint = recordBtn.querySelector('.pstep-s');
+    if (mineUrl) hint.textContent = takeSecs + 's take';
+    else if (recordBtn.classList.contains('is-blocked')) hint.textContent = 'mic off · retry';
+    else hint.textContent = 'your voice';
+  }
+
+  function markBlocked() {
+    recordBtn.classList.add('is-blocked');
+    recordBtn.setAttribute('title', 'The microphone is blocked — tap to try again.');
+    recordHint();
+  }
+
+  function unmarkBlocked() {
+    recordBtn.classList.remove('is-blocked');
+    recordBtn.removeAttribute('title');
+  }
+
   /* Keep the page's own bottom padding in step with the player, so a wrapped
-     Korean line or the open practice panel never covers the last row.
-     The safe-area inset stays in the stylesheet (calc + env). */
+     Korean line, a two-line meaning or the open practice panel never covers
+     the last row. The safe-area inset stays in the stylesheet (calc + env). */
   function pad() {
     const open = document.body.classList.contains('practice-open');
     if (player.hidden && !open) {
@@ -91,9 +131,8 @@
   function listen(speed) {
     const it = currentItem();
     if (!it) { setStatus(NO_LINE, 'warn'); return; }
-    if (cmpReset) cmpReset(true);
     stopRecording();
-    if (mineEl) mineEl.pause();
+    if (mineEl) { try { mineEl.pause(); } catch (e) { /* ignore */ } }
     if (typeof setSpeed === 'function') setSpeed(speed);
     if (typeof playItem === 'function') playItem(it);
     markStep(speed === 1 ? 1 : 2);
@@ -113,9 +152,9 @@
       setStatus(MIC_NONE, 'warn');
       return;
     }
-    if (cmpReset) cmpReset(true);
     if (typeof stopAll === 'function') stopAll();
     if (mineEl) { try { mineEl.pause(); } catch (e) { /* ignore */ } }
+    clearNativeWatch();
 
     try {
       if (!stream || !stream.active) {
@@ -123,13 +162,16 @@
       }
     } catch (err) {
       stream = null;
+      markBlocked();
       if (!panel.hidden) setStatus(MIC_BLOCKED, 'warn');
       return;
     }
 
-    if (panel.hidden || player.hidden) { releaseMic(); return; }
+    if (panel.hidden || player.hidden || currentN() !== it.n) { releaseMic(); return; }
     clearTake(false);
+    unmarkBlocked();
     chunks = [];
+    discard = false;
     try {
       const mime = REC_MIMES.find((t) => window.MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t));
       recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
@@ -149,6 +191,7 @@
       return;
     }
 
+    takeFor = it.n;
     startedAt = Date.now();
     recordBtn.classList.add('is-rec');
     recordBtn.setAttribute('aria-pressed', 'true');
@@ -178,24 +221,25 @@
     recordBtn.classList.remove('is-rec');
     recordBtn.setAttribute('aria-pressed', 'false');
     recordBtn.querySelector('.pstep-t').textContent = 'Record';
-    takeSecs = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
 
+    const secs = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
     const type = (recorder && recorder.mimeType) || 'audio/webm';
     const blob = new Blob(chunks, { type });
     chunks = [];
     recorder = null;
 
-    /* the player was closed while this take was running — let it go */
-    const onScreen = !panel.hidden && !player.hidden;
-    if (!onScreen) {
-      recordBtn.querySelector('.pstep-s').textContent = mineUrl ? takeSecs + 's' : 'your voice';
-      if (statusEl.dataset.tone === 'rec') setStatus('');
+    /* the player moved to another line, or was closed, while this take ran — let it go */
+    const stale = discard || takeFor !== currentN();
+    discard = false;
+    if (stale) {
+      if (statusEl.dataset.tone === 'rec') setStatus(panel.hidden ? '' : 'Take dropped — the player moved on.');
+      recordHint();
       return;
     }
-    recordBtn.querySelector('.pstep-s').textContent = takeSecs + 's';
 
+    takeSecs = secs;
     if (!blob.size) {
-      recordBtn.querySelector('.pstep-s').textContent = 'your voice';
+      recordHint();
       setStatus('Nothing was recorded — check the microphone and try again.', 'warn');
       return;
     }
@@ -208,50 +252,43 @@
     mineEl.src = mineUrl;
     mineBox.hidden = false;
     recordBtn.classList.add('has-take');
-    setStatus('Your voice · ' + secsLabel(takeSecs) + '. Play it, or compare native → mine.', 'ok');
+    unmarkBlocked();
+    recordHint();
+    setStatus('Your take · ' + secsLabel(takeSecs) + '. Tap ▶ Native, then ▶ Mine, to hear them side by side.', 'ok');
   }
 
+  /* ── ▶ Mine — tap only, never started by another track ending ── */
   function playMine() {
     if (!mineEl || !mineUrl) return;
+    clearNativeWatch();
     if (typeof stopAll === 'function') stopAll();
     try { mineEl.currentTime = 0; } catch (e) { /* ignore */ }
     const p = mineEl.play();
     if (p && p.catch) p.catch(() => setStatus('Your take could not play in this browser — record once more.', 'warn'));
-    setStatus('Your voice — ' + secsLabel(takeSecs) + '.', 'ok');
+    setStatus('Your take — ' + secsLabel(takeSecs) + '.', 'ok');
   }
 
-  function compare() {
+  /* ── ▶ Native — this line only, no auto-next while comparing ── */
+  function clearNativeWatch() {
+    if (!nativeWatch) return;
+    if (audioEl) audioEl.removeEventListener('ended', nativeWatch);
+    nativeWatch = null;
+  }
+
+  function playNative() {
     const it = currentItem();
-    if (!it || !mineUrl || typeof playItem !== 'function') return;
-    if (cmpReset) cmpReset(true);
-
-    const s = appState();
-    const prevAuto = s ? s.autoplay : null;
-    const ap = $('#autoplay');
-    if (s) s.autoplay = false;
-    if (ap) { ap.classList.remove('is-on'); ap.setAttribute('aria-pressed', 'false'); }
-
-    let safety = null;
-    let finished = false;
-    const finish = (silent) => {
-      if (finished) return;
-      finished = true;
-      if (audioEl) audioEl.removeEventListener('ended', onEnded);
-      clearTimeout(safety);
-      cmpReset = null;
-      if (s) s.autoplay = prevAuto;
-      if (ap) { ap.classList.toggle('is-on', !!prevAuto); ap.setAttribute('aria-pressed', String(!!prevAuto)); }
-      if (!silent) playMine();
-    };
-    const onEnded = () => finish(false);
-
-    cmpReset = finish;
-    if (mineEl) { try { mineEl.pause(); } catch (e) { /* ignore */ } }
-    if (audioEl) audioEl.addEventListener('ended', onEnded);
-    playItem(it);
+    if (!it || typeof playItem !== 'function') return;
+    clearNativeWatch();
+    if (audioEl) {
+      nativeWatch = () => {
+        nativeWatch = null;
+        setStatus('Tap ▶ Mine to hear your take right after.', '');
+      };
+      audioEl.addEventListener('ended', nativeWatch);
+    }
+    playItem(it, { once: true });
     markStep(1);
-    setStatus('Native line first — your voice follows on its own.', '');
-    safety = setTimeout(() => finish(false), (s && s.tts) ? 7000 : 16000);
+    setStatus('Native line — then tap ▶ Mine to hear your take.', '');
   }
 
   function clearTake(announce) {
@@ -264,11 +301,9 @@
     mineBox.hidden = true;
     recordBtn.classList.remove('has-take');
     takeSecs = 0;
-    if (!recordBtn.classList.contains('is-rec')) {
-      recordBtn.querySelector('.pstep-t').textContent = 'Record';
-      recordBtn.querySelector('.pstep-s').textContent = 'your voice';
-    }
-    if (announce) setStatus('Cleared. Tap 3 to record again.', '');
+    takeFor = null;
+    recordHint();
+    if (announce) setStatus('Take cleared. Tap 3 to record again.', '');
   }
 
   function releaseMic() {
@@ -278,11 +313,22 @@
     }
   }
 
+  /* ── is 1·2·3 available for what the player is playing? ──── */
+  /* Expressions: yes. 받침 sound lessons are one full track, not a line to repeat,
+     so the button is hidden and the panel closes instead of sitting there dead. */
+  function setAvailable(on) {
+    toggle.hidden = !on;
+    if (on) return;
+    if (!panel.hidden) setOpen(false);
+    markStep(0);
+  }
+
   /* ── open / close ───────────────────────────────────────── */
   function setOpen(open) {
     panel.hidden = !open;
     toggle.classList.toggle('is-on', open);
     toggle.setAttribute('aria-expanded', String(open));
+    toggle.textContent = open ? TAB_OPEN : TAB_CLOSED;
     document.body.classList.toggle('practice-open', open);
 
     if (open) {
@@ -291,16 +337,15 @@
         recordBtn.setAttribute('aria-disabled', 'true');
         setStatus(MIC_NONE, 'warn');
       } else if (!statusEl.textContent) {
-        setStatus(currentItem()
-          ? 'Tap 1 to hear it, 2 to hear it slowly, 3 to record your own voice.'
-          : NO_LINE, '');
+        promptStatus();
       }
     } else {
+      if (recorder) discard = true;
       stopRecording();
-      if (cmpReset) cmpReset(true);
+      clearNativeWatch();
       releaseMic();
       markStep(0);
-      if (mineUrl) recordBtn.querySelector('.pstep-s').textContent = takeSecs + 's';
+      recordHint();
     }
     pad();
   }
@@ -318,22 +363,44 @@
     });
   });
 
+  if (btnNative) btnNative.addEventListener('click', playNative);
   btnMine.addEventListener('click', playMine);
-  btnCompare.addEventListener('click', compare);
   btnClear.addEventListener('click', () => clearTake(true));
+
+  /* app.js tells us when the player moved to another line (or to a lesson) */
+  document.addEventListener('trackchange', (e) => {
+    const d = (e && e.detail) || {};
+    if (d.kind === 'lesson') { setAvailable(false); return; }
+    setAvailable(true);
+
+    const n = typeof d.n === 'number' ? d.n : null;
+    if (recorder && recorder.state === 'recording' && n !== takeFor) {
+      discard = true;
+      stopRecording();
+    }
+    if (takeFor !== null && n !== takeFor) {
+      clearNativeWatch();
+      clearTake(false);
+      markStep(0);
+      if (!panel.hidden) promptStatus(); else setStatus('');
+    }
+  });
 
   /* closing the player, or moving to another tab, ends the take and frees the mic */
   document.addEventListener('click', (e) => {
     const t = e.target;
     if (!t || !t.closest) return;
     if (t.closest('#close')) {
+      if (recorder) discard = true;
       stopRecording();
-      if (cmpReset) cmpReset(true);
+      clearNativeWatch();
       releaseMic();
       clearTake(false);
       setOpen(false);
     } else if (t.closest('.tab')) {
+      if (recorder) discard = true;
       stopRecording();
+      clearNativeWatch();
       releaseMic();
     }
   });
@@ -341,7 +408,10 @@
   /* a new track starting (row, next, auto-next) stops a take still in progress */
   if (audioEl) {
     audioEl.addEventListener('play', () => {
-      if (recorder && recorder.state === 'recording') stopRecording();
+      if (recorder && recorder.state === 'recording' && takeFor !== currentN()) {
+        discard = true;
+        stopRecording();
+      }
       pad();
     });
   }

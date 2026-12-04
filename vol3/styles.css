@@ -220,6 +220,21 @@ main { max-width: 760px; margin: 0 auto; padding: 0 var(--pad); }
 .player-ko { margin: 2px 0 1px; font-size: 21px; line-height: 1.22; font-weight: 600; letter-spacing: -0.01em; }
 .player-sub { margin: 0; font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+/* Phones: the romanization used to take the whole line and cut the English meaning
+   off mid-word. Both halves are needed while you repeat the line, so on a phone the
+   sub-line wraps in full instead of being clamped. Two lines are not enough: measured
+   at 390px, 1 sentence in Volume One, 15 in Two and 6 in Three need three lines, and a
+   2-line clamp still hid the English on those. practice.js re-measures the player after
+   every line, so the list below always clears whatever height this takes. */
+@media (max-width: 480px) {
+  .player-sub {
+    white-space: normal;
+    text-overflow: clip;
+    overflow: visible;
+    line-height: 1.35;
+  }
+}
+
 .player-btns { display: flex; align-items: center; gap: 6px; }
 .icon, .play {
   appearance: none; border: 1px solid var(--line); background: var(--navy-3); color: var(--cream);
@@ -230,10 +245,12 @@ main { max-width: 760px; margin: 0 auto; padding: 0 var(--pad); }
 
 .player-foot { display: flex; gap: 8px; align-items: center; justify-content: flex-end; padding: 2px 0 2px; }
 .mini {
-  appearance: none; font: inherit; font-size: 11px; padding: 5px 9px; border-radius: 999px;
+  appearance: none; font: inherit; font-size: 11.5px; padding: 0 11px; border-radius: 999px;
+  min-height: 36px; display: inline-flex; align-items: center; justify-content: center;
   border: 1px solid rgba(139, 144, 173, 0.3); background: transparent; color: var(--muted); cursor: pointer;
 }
 .mini.is-on { color: var(--gold); border-color: rgba(222, 183, 121, 0.5); }
+.mini[hidden] { display: none; }
 
 /* ── speak it back: 1 listen · 2 slow · 3 record ───────────── */
 .mini-practice {
@@ -241,6 +258,7 @@ main { max-width: 760px; margin: 0 auto; padding: 0 var(--pad); }
   min-height: 44px; padding: 0 14px; font-size: 12px; font-weight: 600; letter-spacing: 0.01em;
   color: var(--gold); border-color: rgba(222, 183, 121, 0.45);
 }
+.mini-practice[hidden] { display: none; }
 .mini-practice:active { background: rgba(222, 183, 121, 0.12); }
 .mini-practice.is-on { background: rgba(222, 183, 121, 0.16); color: var(--gold); border-color: var(--gold); }
 .mini-practice:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
@@ -265,6 +283,9 @@ main { max-width: 760px; margin: 0 auto; padding: 0 var(--pad); }
 .pstep.is-on .pstep-k { color: var(--gold); }
 
 .pstep-rec.is-rec { border-color: #e5675c; background: rgba(229, 103, 92, 0.14); }
+/* the microphone is blocked: say so on the card itself, so the retry point is visible */
+.pstep-rec.is-blocked { border-color: rgba(229, 103, 92, 0.45); }
+.pstep-rec.is-blocked .pstep-s { color: #ffb4ab; }
 .pstep-rec.is-rec .pstep-t::before {
   content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px;
   border-radius: 50%; background: #e5675c; vertical-align: 1px;
@@ -276,13 +297,6 @@ main { max-width: 760px; margin: 0 auto; padding: 0 var(--pad); }
 
 .pmine { display: grid; gap: 8px; margin-top: 10px; }
 .pmine[hidden] { display: none; }
-.pmine-compare {
-  appearance: none; font: inherit; font-size: 13.5px; font-weight: 600; min-height: 46px;
-  border-radius: 12px; border: 1px solid var(--gold); background: var(--gold); color: #10131f;
-  cursor: pointer;
-}
-.pmine-compare:active { background: #cfa363; }
-.pmine-compare:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }
 .pmine-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .pmine-btn {
   appearance: none; font: inherit; font-size: 12.5px; min-height: 44px; border-radius: 12px;
@@ -291,12 +305,14 @@ main { max-width: 760px; margin: 0 auto; padding: 0 var(--pad); }
 }
 .pmine-btn:active { background: rgba(255, 255, 255, 0.05); }
 .pmine-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.pmine-native { border-color: rgba(222, 183, 121, 0.55); color: var(--gold); font-weight: 600; }
+.pmine-clear { min-height: 40px; font-size: 12px; border-style: dashed; color: var(--muted); width: 100%; }
 
-.pstatus { margin: 9px 0 0; font-size: 12px; line-height: 1.4; color: var(--cream-dim); }
+.pstatus { margin: 9px 0 0; font-size: 13px; line-height: 1.45; color: var(--cream-dim); }
 .pstatus[data-tone="warn"] { color: #ffb4ab; }
 .pstatus[data-tone="ok"] { color: var(--gold); }
 .pstatus[data-tone="rec"] { color: #ffb4ab; }
-.pnote { margin: 6px 0 0; font-size: 10.5px; line-height: 1.4; color: var(--muted); }
+.pnote { margin: 6px 0 0; font-size: 11.5px; line-height: 1.45; color: var(--muted); }
 
 @media (min-width: 620px) {
   :root { --pad: 28px; }

@@ -25,6 +25,7 @@ const state = {
   playing: false,
   tts: false,
   activeTab: 'ex',
+  once: false,      // practice ▶ Native: play this one line and stop
 };
 
 const CHIP_LABEL = {
@@ -152,7 +153,10 @@ function applyFilter() {
 /* ── player ───────────────────────────────────────────────── */
 function playItem(it, opts = {}) {
   state.current = it;
+  state.once = !!opts.once;   // practice ▶ Native: play this line and stop, no auto-next
   state.tts = false;
+  // practice.js listens for this and drops a take recorded on the previous line
+  document.dispatchEvent(new CustomEvent('trackchange', { detail: { kind: 'item', n: it.n } }));
   ttsToken++;
   if ('speechSynthesis' in window) window.speechSynthesis.cancel();
 
@@ -217,7 +221,8 @@ audioEl.addEventListener('ended', () => {
   state.playing = false;
   $('#playicon').textContent = '▶';
   $('#seekfill').style.width = '0%';
-  if (state.autoplay) step(1, true);
+  if (state.autoplay && !state.once) step(1, true);
+  state.once = false;
 });
 
 function paintSeek() {
@@ -372,6 +377,7 @@ function buildLessons() {
 
 function playLesson(L) {
   state.current = null;
+  document.dispatchEvent(new CustomEvent('trackchange', { detail: { kind: 'lesson', n: null } }));
   $('#player').hidden = false;
   $('#pnum').textContent = 'L' + String(L.n).padStart(2, '0');
   $('#plevel').textContent = '받침';
